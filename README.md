@@ -15,13 +15,14 @@ AI agents built using Google ADK and Docker Model Runner.
 | **Google Search** | Web research and synthesis | Live search with comprehensive reports |
 | **Find Job** | Job market analysis | Career guidance and opportunity analysis |
 | **Commute Advisor** | Multi-agent commute intelligence | Parallel data fetch → retry loop → Pydantic analysis → briefing |
+| **Bhubaneswar Commute** | ADK 2 graph workflow for Bhubaneswar | Live weather, fan out and join, routing to a cyclone safety agent |
 
 ## Quick Start
 
 ### Prerequisites
 
 - **Docker Desktop 4.40+** with Model Runner enabled
-- **Python 3.9+** (for local development)
+- **Python 3.11+** (for local development, ADK 2.x needs it)
 - **Google API Key** (optional, for Google Search agents)
 
 ### 1. Pull and Run a Model
@@ -87,6 +88,49 @@ Now open - http://localhost:8000
 | **Google Search** | Share details about docker model runner features release |
 | **Find Job** | Share job related to python |
 | **Commute Advisor** | What is my commute looking like today from London Bridge to Canary Wharf? I normally take the train but want to know all my options. |
+| **Bhubaneswar Commute** | Best way from Infocity to Lingaraj Temple this evening? My knee is acting up a bit. |
+| **Bhubaneswar Commute** | Cyclone alert! Infocity to Cuttack? |
+
+## Bhubaneswar Commute Agent (ADK 2 workflow)
+
+This agent is built for the Bhubaneswar session. It uses the graph `Workflow` that came with ADK 2, so the flow is a set of edges instead of nested agents.
+
+```
+START → understand_trip → weather ─┬→ traffic ─┐
+              │                    ├→ mo_bus ──┤
+              │                    └───────────┤
+              └→ city_events ──────────────────┴→ gather (JoinNode) → decide
+                                                                        ├─ cyclone → cyclone_safety (LLM)
+                                                                        └─ default → bhubaneswar_advisor (LLM)
+```
+
+What it shows:
+
+| Feature | Where |
+|---------|-------|
+| Plain Python functions as nodes with `@node` | `understand_trip`, `weather`, `traffic`, `mo_bus`, `city_events`, `decide` |
+| Fan out with a tuple, fan in with `JoinNode` | `(traffic, mo_bus)` and `gather` |
+| Routing in code with `ctx.route` | `decide` sends cyclone weather to the safety agent |
+| LLM only where words are needed | `bhubaneswar_advisor` and `cyclone_safety` |
+| Real data | Live Bhubaneswar weather from Open-Meteo (no key), falls back offline |
+
+Places it understands: Patia, KIIT, Infocity, Chandrasekharpur, Nandankanan, Jaydev Vihar, Nayapalli, Acharya Vihar, Vani Vihar, Utkal, Saheed Nagar, Esplanade, Rasulgarh, Kalinga Stadium, Master Canteen, Railway Station, Airport, Lingaraj, Old Town, Khandagiri, Dhauli and Cuttack.
+
+Say `cyclone`, `rain` or `heatwave` in the prompt to force a what if scenario. Say `knee` or `luggage` and it picks a comfortable mode. Mo Bus, traffic and events are simulated, weather is live.
+
+```bash
+docker model pull ai/gemma3:4B-Q4_0
+cd agents
+MODEL_NAME=ai/gemma3:4B-Q4_0 adk web
+```
+
+Open http://localhost:8000, pick **bhubaneswar_commute** and click the graph icon to see the workflow drawn live.
+
+Run the city logic checks without a model:
+
+```bash
+python agents/bhubaneswar_commute/city.py
+```
 
 ## Commute Advisor Agent
 

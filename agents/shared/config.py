@@ -11,6 +11,8 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+
 
 class ModelRunnerConfig:
     """Container-aware configuration for Docker Model Runner endpoints"""
